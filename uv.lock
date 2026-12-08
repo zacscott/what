@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -340,19 +340,19 @@ wheels = [
 
 [[package]]
 name = "tree-sitter-language-pack"
-version = "1.25.2"
+version = "1.29.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tree-sitter" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4c/b2/00cabf8f4252eb6ac5b2e237a1d2d79c2dfa337cfa31d1eac43899b91531/tree_sitter_language_pack-1.25.2.tar.gz", hash = "sha256:06f07563080b3eb8eb358d1b97dce688c13b4817f4167da911e5adaab548a75d", size = 69408, upload-time = "2026-11-15T13:44:13.473Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1f/25/4b4db46dc1cbb27cecdc6af7827cf664e9b6b3a91be31a9d63177c8c2e57/tree_sitter_language_pack-1.29.0.tar.gz", hash = "sha256:c8ee2e1f87080cc43e0fe173c5e9096f054d838c744a9650a3e37da1785ff820", size = 70776, upload-time = "2026-12-03T16:24:42.644Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f6/d9/561b0821df52fe9fdb52d0d78a49dff03ac4971575274ea90e65b786777d/tree_sitter_language_pack-1.25.2-cp311-abi3-macosx_15_0_arm64.whl", hash = "sha256:f0859b9ea50c15f43fc97be435f84922710fc221055b14ec97cf1a90be188614", size = 2173650, upload-time = "2026-11-15T13:44:05.916Z" },
-    { url = "https://files.pythonhosted.org/packages/a3/32/51b9d4b116a14510e8bfeeeb9f725264c5cbdd8c65b606a817e9a28ecf22/tree_sitter_language_pack-1.25.2-cp311-abi3-macosx_15_0_x86_64.whl", hash = "sha256:6049a98ac6c0adf2f19c35d2c6735854e7de728ccf419fa0e1f8e85da9f23271", size = 2285296, upload-time = "2026-11-15T13:44:07.535Z" },
-    { url = "https://files.pythonhosted.org/packages/fc/9b/d1c8f0c4fa9f6cfec87a3ba66702cf7b0bb7ccee471f52c8c9e675795c8e/tree_sitter_language_pack-1.25.2-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:3ccbf3039384421801b0efc395879c66ba598b38cd37e55372e69e2678970627", size = 2343179, upload-time = "2026-11-15T13:44:08.673Z" },
-    { url = "https://files.pythonhosted.org/packages/07/95/718ebba17bf9c7bad5932028b67e3f13a763fd09ff5deacfa7d317bd2f34/tree_sitter_language_pack-1.25.2-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:d433d8b6dfa4fc3577eb3518b869af8dd81c22ceb625d7983fe08057902947fc", size = 2451955, upload-time = "2026-11-15T13:44:09.871Z" },
-    { url = "https://files.pythonhosted.org/packages/8b/68/23cbfe751c00d0b6de19a5f6a31a455d5258a567be9d9a18f0a5f8581de8/tree_sitter_language_pack-1.25.2-cp311-abi3-win_amd64.whl", hash = "sha256:9b2cee4f14610ac7e7c3590297759d1faa74f2ef5a2f88a5abaa658b649e2835", size = 2239021, upload-time = "2026-11-15T13:44:11.077Z" },
-    { url = "https://files.pythonhosted.org/packages/69/94/5dcba44610b192a289d6d5a07d0b604a1b3585639ec5d6349ad89324b8d5/tree_sitter_language_pack-1.25.2-cp311-abi3-win_arm64.whl", hash = "sha256:fe40c1765e96fd52f536b3fa0a727eddd6aa2c41395e9ab09d10fbfeb572c213", size = 2156328, upload-time = "2026-11-15T13:44:12.224Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/a7/d482e1e0b6239f5ad08bf77c99dcf8c49b143211f75f8f135897e2cc9fed/tree_sitter_language_pack-1.29.0-cp311-abi3-macosx_15_0_arm64.whl", hash = "sha256:8af65bc25c689ab679b6d1ddaec518f8b6a3ea8a77b24b0d4b53e6f96d76f63f", size = 2311685, upload-time = "2026-12-03T16:24:33.278Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/d8/54a47c1b242ae73cea4af7cb8194a9c0f3fc4706bb71cf61fa6ca762cf38/tree_sitter_language_pack-1.29.0-cp311-abi3-macosx_15_0_x86_64.whl", hash = "sha256:532401dae5095f6fdb74b3665983f184577136c9f9a1cfacf1fdafaa115b3066", size = 2412018, upload-time = "2026-12-03T16:24:34.782Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/1f/f36b6d52d2710807c2c607d857bcbc91ec11599ec2091246e376a2fdeb75/tree_sitter_language_pack-1.29.0-cp311-abi3-manylinux_2_34_aarch64.whl", hash = "sha256:bd81702a79d292076a8a696e13bc82155f11cb893b7db51c9e072f0b9625eaf8", size = 2471190, upload-time = "2026-12-03T16:24:36.47Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/ad/d773c6534c93437a73c757927b81bb3e113a05ecdbcbbcb01660b64866c5/tree_sitter_language_pack-1.29.0-cp311-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:8860cba2de08869732bbf9fbd34193969d9970841b2cfd7f99e649c3ef02d32d", size = 2573912, upload-time = "2026-12-03T16:24:37.966Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/18/326c7057a10863965ce17c1ee80c978544a54decdb209fe114fbe27e641b/tree_sitter_language_pack-1.29.0-cp311-abi3-win_amd64.whl", hash = "sha256:bb8e061effa46f57dc4dc47b910ace81c730e592d5e7efcea4b53cde923ca0aa", size = 2365407, upload-time = "2026-12-03T16:24:39.742Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/dd/99af8bcc802b8adad7d2ff2ce5b56c05c539a8f754fbee69e6f93b350365/tree_sitter_language_pack-1.29.0-cp311-abi3-win_arm64.whl", hash = "sha256:d157c9004096ff16e5e5537c9b48580d97eecfddac0c6c0a84525f8cfbefdac1", size = 2284938, upload-time = "2026-12-03T16:24:41.168Z" },
 ]
 
 [[package]]
@@ -390,7 +390,7 @@ requires-dist = [
     { name = "google-re2", specifier = ">=1.1.20251105" },
     { name = "pathspec", specifier = ">=1.1.1" },
     { name = "tree-sitter", specifier = ">=0.27.0" },
-    { name = "tree-sitter-language-pack", specifier = ">=1.25.2" },
+    { name = "tree-sitter-language-pack", specifier = ">=1.29.0" },
 ]
 
 [package.metadata.requires-dev]
