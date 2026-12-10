@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import NamedTuple
+from typing import NamedTuple, assert_never
 
 from what import git
 from what.database import IndexSession
@@ -12,6 +12,7 @@ from what.index import Index, as_text, parsed_as
 from what.models import KnownFile, path_matches
 from what.output import Line, Result, note, nothing, plain, plural
 from what.search.callers import FileCalls, Target, call_lines, calls_in, candidate_places
+from what.search.lines import innermost
 from what.search.ranking import TYPE_KINDS
 from what.symbols import Symbol, extract, split_lines
 
@@ -304,7 +305,7 @@ class _Side(NamedTuple):
         The smallest symbol around a line. A decorator or attribute, such as "@property" or "#[Route]", counts for
         the symbol under it, since the grammar starts the symbol after it.
         """
-        symbol = _innermost(self.symbols, line)
+        symbol = innermost(self.symbols, line)
         if symbol is not None:
             return symbol
 
@@ -404,11 +405,6 @@ def _lines(start: int, count: int) -> range:
     return range(start, start + count)
 
 
-def _innermost(symbols: list[Symbol], line: int) -> Symbol | None:
-    around = [symbol for symbol in symbols if symbol.line <= line <= symbol.end_line]
-    return min(around, key=lambda symbol: symbol.end_line - symbol.line) if around else None
-
-
 def _normalised(signature: str) -> str:
     """A signature without the spacing that formatting alone changes, such as a parameter list that now wraps."""
     return "".join(signature.split())
@@ -427,7 +423,13 @@ def _ranges(lines: Iterable[int]) -> list[LineRange]:
 
 
 def _first_line(entry: Entry) -> int:
-    return entry.symbol.line if isinstance(entry, SymbolChange) else entry.first
+    match entry:
+        case SymbolChange(symbol=symbol):
+            return symbol.line
+        case LineRange(first=first):
+            return first
+        case _:
+            assert_never(entry)
 
 
 def _limit_symbols(files: list[FileDiff], limit: int) -> int:
@@ -464,6 +466,16 @@ def _changed_places(files: list[FileDiff], hunks: dict[str, list[git.Hunk]]) -> 
     return places
 
 
+class _Call(NamedTuple):
+    """One call of a symbol, whether it is inside the change, and the calls in its file, which output needs."""
+
+    in_change: bool
+    path: str
+    line: int
+    in_file: FileCalls
+    call: tuple[int, str, bool]
+
+
 def _with_callers(
     index: Index,
     session: IndexSession,
@@ -482,30 +494,27 @@ def _with_callers(
         definitions=frozenset((hit.place.path, hit.line) for hit in named if hit.place.is_live),
     )
 
-    # Each call as (in this change, path, line number, the calls in its file, the call).
-    calls: list[tuple[bool, str, int, FileCalls, tuple[int, str, bool]]] = []
+    calls: list[_Call] = []
     for place in candidate_places(index, session, target, path=None):
-        in_file = calls_in(index, session, place, target)
+        in_file = calls_in(index, session, place, target=target)
         if in_file is not None:
             for call in in_file.calls:
                 changed = _inside(in_change.get(place.path, []), call[0])
-                calls.append((changed, place.path, call[0], in_file, call))
+                calls.append(_Call(changed, place.path, call[0], in_file, call))
 
-    calls.sort(key=lambda call: call[:3])
+    calls.sort(key=lambda call: (call.in_change, call.path, call.line))
     lines: list[Line] = []
     # The calls to show are taken in order, those outside the change first, and grouped by file.
-    groups = defaultdict[tuple[bool, str], list[tuple[int, str, bool]]](list)
-    files: dict[tuple[bool, str], FileCalls] = {}
-    for changed, path, _, in_file, call in calls[:shown]:
-        groups[(changed, path)].append(call)
-        files[(changed, path)] = in_file
-    for key, group in groups.items():
-        lines.extend(call_lines(files[key], group, target))
+    groups = defaultdict[tuple[bool, str], list[_Call]](list)
+    for call in calls[:shown]:
+        groups[(call.in_change, call.path)].append(call)
+    for group in groups.values():
+        lines.extend(call_lines(group[0].in_file, calls=[call.call for call in group], target=target))
 
     found = Callers(
         hits=len(calls),
-        files=len({path for _, path, *_ in calls}),
-        outside=sum(not changed for changed, *_ in calls),
+        files=len({call.path for call in calls}),
+        outside=sum(not call.in_change for call in calls),
         lines=lines,
     )
     return SymbolChange(symbol, entry.change, entry.was, found)
@@ -516,10 +525,18 @@ def _inside(ranges: Sequence[LineRange], line: int) -> bool:
 
 
 def _entry_text(entry: Entry) -> list[str]:
-    """One entry as lines of plain text. The details of a symbol are indented under it, and its calls further."""
-    if isinstance(entry, LineRange):
-        return [f"line {entry.first}" if entry.first == entry.last else f"lines {entry.first}-{entry.last}"]
+    """One entry as lines of plain text."""
+    match entry:
+        case LineRange(first=first, last=last):
+            return [f"line {first}" if first == last else f"lines {first}-{last}"]
+        case SymbolChange():
+            return _symbol_text(entry)
+        case _:
+            assert_never(entry)
 
+
+def _symbol_text(entry: SymbolChange) -> list[str]:
+    """One symbol as lines of plain text. Its details are indented under it, and its calls further."""
     symbol = entry.symbol
     if entry.change == Change.REMOVED:
         texts = [f"{entry.qualified_name} [{entry.change}]"]
@@ -544,14 +561,29 @@ def _callers_text(callers: Callers) -> str:
 
 def _record(file: FileDiff, entry: Entry) -> dict[str, object]:
     """One symbol or line range as the object --json prints."""
-    record: dict[str, object] = {"type": "lines", "path": file.path, "status": file.status.value}
-    if isinstance(entry, LineRange):
-        return record | {"line": entry.first, "end_line": entry.last, "mark": Change.CHANGED.value}
+    match entry:
+        case LineRange(first=first, last=last):
+            return {
+                "type": "lines",
+                "path": file.path,
+                "status": file.status.value,
+                "line": first,
+                "end_line": last,
+                "mark": Change.CHANGED.value,
+            }
+        case SymbolChange():
+            return _symbol_record(file, entry)
+        case _:
+            assert_never(entry)
 
+
+def _symbol_record(file: FileDiff, entry: SymbolChange) -> dict[str, object]:
     symbol = entry.symbol
     removed = entry.change == Change.REMOVED
-    record |= {
+    record: dict[str, object] = {
         "type": "symbol",
+        "path": file.path,
+        "status": file.status.value,
         "symbol": entry.qualified_name,
         "kind": symbol.kind.value,
         "line": None if removed else symbol.line,

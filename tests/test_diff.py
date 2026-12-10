@@ -294,3 +294,17 @@ def test_changed_lines_names_each_file_and_its_hunks(shop: Path) -> None:
         git_commands.Hunk(9, 1, 9, 1),
         git_commands.Hunk(12, 3, 12, 2),
     ]
+
+
+def test_changed_lines_reads_paths_that_git_quotes_or_ends_with_a_tab(shop: Path) -> None:
+    names = ["sp ace.py", 'say "hi".py', "back\\slash.py", "café.py"]
+    for name in names:
+        (shop / name).write_text("a = 1\n")
+    git(shop, "add", ".")
+    git(shop, "commit", "-q", "-m", "Add odd names")
+    for name in names:
+        (shop / name).write_text("a = 2\n")
+
+    hunks = git_commands.changed_lines(shop, base="HEAD", tip=None, paths=names)
+
+    assert hunks == {name: [git_commands.Hunk(1, 1, 1, 1)] for name in names}

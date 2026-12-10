@@ -95,14 +95,14 @@ def callers(
                 found.unread = len(live) - read
                 break
 
-            in_file = calls_in(index, session, place, wanted)
+            in_file = calls_in(index, session, place, target=wanted)
             if in_file is None:
                 continue
 
             found.hits += len(in_file.calls)
             found.files += 1
             shown = in_file.calls[: limit - found.shown]
-            found.lines.extend(call_lines(in_file, shown, wanted))
+            found.lines.extend(call_lines(in_file, calls=shown, target=wanted))
             found.shown += len(shown)
 
     if not found.lines:
@@ -132,6 +132,7 @@ def calls_in(
     index: Index,
     session: IndexSession,
     place: Place,
+    *,
     target: Target,
 ) -> FileCalls | None:
     """The calls of the target in one live file, or None when it has none or can't be read."""
@@ -154,6 +155,7 @@ def calls_in(
 
 def call_lines(
     in_file: FileCalls,
+    *,
     calls: list[tuple[int, str, bool]],
     target: Target,
 ) -> list[Line]:

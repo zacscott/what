@@ -306,15 +306,56 @@ def changed_lines(
     for line in output.split(b"\n"):
         if line.startswith(b"diff --git "):
             in_header = True
-        elif in_header and line.startswith((b"--- a/", b"+++ b/")):
+            # A file whose path can't be read keeps its hunks out of the file before it.
+            hunks = []
+        elif in_header and line.startswith((b"--- ", b"+++ ")):
             # An added file has "--- /dev/null" and a deleted file has "+++ /dev/null", so either line can name it.
-            hunks = found.setdefault(line[6:].decode("utf-8", "replace"), [])
+            path = _diff_path(line[4:])
+            if path is not None:
+                hunks = found.setdefault(path, [])
         elif header := HUNK_HEADER.match(line):
             in_header = False
             base_start, base_count, tip_start, tip_count = header.groups()
             hunks.append(Hunk(int(base_start), _count(base_count), int(tip_start), _count(tip_count)))
 
     return found
+
+
+# The escapes git writes in a quoted path, other than a backslash and three octal digits for a byte.
+PATH_ESCAPES: Final = {ord(key): value for key, value in zip('abtnvfr"\\', b'\a\b\t\n\v\f\r"\\')}
+
+
+def _diff_path(name: bytes) -> str | None:
+    """
+    The path on a "---" or "+++" line of a diff, without its "a/" or "b/", or None for "/dev/null". git puts a tab
+    after a path with a space in it, and quotes a path with a quote, a backslash or a control character in it, as in
+    "a/say \"hi\".py".
+    """
+    name = name.removesuffix(b"\t")
+    if name.startswith(b'"') and name.endswith(b'"'):
+        name = _unquote(name[1:-1])
+    if not name.startswith((b"a/", b"b/")):
+        return None
+
+    return name[2:].decode("utf-8", "replace")
+
+
+def _unquote(quoted: bytes) -> bytes:
+    """A path git quoted, as its bytes. A byte outside ASCII is written as a backslash and three octal digits."""
+    found = bytearray()
+    position = 0
+    while position < len(quoted):
+        if quoted[position] != ord("\\"):
+            found.append(quoted[position])
+            position += 1
+        elif quoted[position + 1 : position + 2].isdigit():
+            found.append(int(quoted[position + 1 : position + 4], 8))
+            position += 4
+        else:
+            found.append(PATH_ESCAPES.get(quoted[position + 1], quoted[position + 1]))
+            position += 2
+
+    return bytes(found)
 
 
 def _count(value: bytes | None) -> int:
