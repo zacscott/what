@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Collection, Iterable
-from typing import Final, NamedTuple
+from typing import Final, NamedTuple, Protocol
 
 from what.config import settings
 from what.models import (
@@ -131,6 +131,17 @@ def _match_text(line: str, pattern: re.Pattern[str]) -> MatchText:
     return MatchText(text, tuple(spans))
 
 
-def innermost(symbols: list[SymbolHit], line: int) -> SymbolHit | None:
+class Spanned(Protocol):
+    """Anything that covers lines of a file, from line to end_line, such as a Symbol or a SymbolHit."""
+
+    @property
+    def line(self) -> int: ...
+
+    @property
+    def end_line(self) -> int: ...
+
+
+def innermost[S: Spanned](symbols: Iterable[S], line: int) -> S | None:
+    """The smallest of the symbols around a line, or None when no symbol is around it."""
     around = [symbol for symbol in symbols if symbol.line <= line <= symbol.end_line]
     return min(around, key=lambda symbol: symbol.end_line - symbol.line) if around else None
