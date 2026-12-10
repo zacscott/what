@@ -7,6 +7,7 @@
 - `what show <symbol>`: the source of one symbol and not the whole file, each line as `line:text`.
 - `--ref <branch, tag or commit>` on `what <name>`, `show`, `find` and `outline` answers at that ref, such as `what show Banana.bend --ref origin/dev`.
 - `what callers <symbol>`: the lines that call or reference a symbol, without its definition or comments. Calls it can't be sure of end with `[possible]`.
+- `what diff [BASE]`: the symbols a change touched since the merge base with BASE (the default branch when left out), each marked `[added]`, `[removed]`, `[changed]` or `[signature changed]`, with a count of its callers that the change doesn't show. `--ref <branch>` reviews a branch in place of the working tree, and `--callers 3` prints the caller lines. Use it before `git diff` to review a change.
 - `what grep <text>`: text in file contents, each hit under the function or class it sits in. Options: `-e` (regex), `-i`, `-w`, `-l`, `-C 3`, `--path`, `--deleted`, `--commits`, `--branches`.
 
 A match is `path:line:text`. A line with `-` in place of `:` is context. Exit code 1 means nothing was found, and is not a failure. `--json` prints one object per line.

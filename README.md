@@ -50,7 +50,10 @@ what show Banana.bend            # one method
 what callers Banana.bend         # the lines that call it
 what grep "str_repeat("          # text, under the symbol it sits in
 what show Banana.bend --ref origin/dev  # the method as it is on another branch
+what diff origin/dev             # the symbols this change touched, and their callers
 ```
+
+`what diff [BASE]` lists the symbols a change touched, under each file, marked `[added]`, `[removed]`, `[changed]` or `[signature changed]`. Under each symbol that was not added, it counts the callers in the working tree, and how many of them are not in the change. Those are the callers a reviewer has to check, because the diff doesn't show them. The change runs from the merge base of `BASE` and the tip, as `git diff BASE...TIP` does. `BASE` defaults to the default branch, and the tip is the working tree, uncommitted edits included, unless `--ref` names one. `--callers 3` prints up to three caller lines under each symbol, and `--path` keeps only the files it matches.
 
 `--ref` takes anything git accepts: a branch, a tag, a commit, `origin/dev` or `HEAD~3`. It works on `find`, `show` and `outline`, and reads from git, so the ref needs no index of its own.
 

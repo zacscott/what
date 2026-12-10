@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `what diff [BASE]` lists the symbols a change touched, each marked `[added]`, `[removed]`, `[changed]` or `[signature changed]`, and counts the callers of each in the working tree. A caller outside every changed symbol is "not in this change", since the diff doesn't show it. `--ref` names the tip in place of the working tree, `--callers N` prints up to N caller lines under each symbol, and `--json` prints one object for each symbol.
+
 ## [0.3.0] - 2026-11-27
 
 ### Fixed

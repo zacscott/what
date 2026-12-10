@@ -2,11 +2,12 @@
 
 import hashlib
 import os
+import re
 import subprocess
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from what.config import settings
 
@@ -212,6 +213,50 @@ def merge_base(
     return _optional(root, "merge-base", first, second)
 
 
+class FileChange(NamedTuple):
+    """
+    A file that differs between two commits, with its blob id at each. base_oid is None for a file the tip adds,
+    and tip_oid is None for a file the tip deletes.
+    """
+
+    path: str
+    base_oid: str | None
+    tip_oid: str | None
+
+
+class Hunk(NamedTuple):
+    """
+    One changed part of a file, as `git diff -U0` gives it: count lines from start on each side. A count of 0 means
+    that side has no lines there, and start is the line before the change.
+    """
+
+    base_start: int
+    base_count: int
+    tip_start: int
+    tip_count: int
+
+
+def file_changes(
+    root: Path,
+    *,
+    base: str,
+    tip: str,
+) -> list[FileChange]:
+    """The files that differ between two commits, in path order. Submodules and symlinks are left out."""
+    found: list[FileChange] = []
+    entries = _split(run(root, "diff-tree", "-r", "-z", "--no-renames", "--raw", "--no-abbrev", base, tip))
+
+    # With -z, each file is two entries: ":<old mode> <new mode> <old blob> <new blob> <status>", then the path.
+    for details, path in zip(entries[0::2], entries[1::2]):
+        old_mode, new_mode, old_oid, new_oid, _ = details.removeprefix(":").split(" ")
+        base_oid = old_oid if old_mode.startswith("100") else None
+        tip_oid = new_oid if new_mode.startswith("100") else None
+        if base_oid or tip_oid:
+            found.append(FileChange(path, base_oid, tip_oid))
+
+    return found
+
+
 def changed_files(
     root: Path,
     *,
@@ -219,16 +264,61 @@ def changed_files(
     tip: str,
 ) -> dict[str, str]:
     """The files that tip adds or changes compared with base, with their blob ids at tip. Deleted files are left out."""
-    files: dict[str, str] = {}
-    entries = _split(run(root, "diff-tree", "-r", "-z", "--no-renames", "--raw", "--no-abbrev", base, tip))
+    return {change.path: change.tip_oid for change in file_changes(root, base=base, tip=tip) if change.tip_oid}
 
-    # With -z, each file is two entries: ":<old mode> <new mode> <old blob> <new blob> <status>", then the path.
-    for details, path in zip(entries[0::2], entries[1::2]):
-        _, new_mode, _, new_oid, status = details.split(" ")
-        if status != "D" and new_mode.startswith("100"):
-            files[path] = new_oid
 
-    return files
+# A hunk header of `git diff -U0`, such as "@@ -12,3 +12,4 @@". A count of 1 is left out.
+HUNK_HEADER: Final = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def changed_lines(
+    root: Path,
+    *,
+    base: str,
+    tip: str | None,
+    paths: Collection[str],
+) -> dict[str, list[Hunk]]:
+    """
+    The changed parts of each of these files, from base to tip. When tip is None, the tip is the working tree.
+    git leaves out files it doesn't track and binary files.
+    """
+    if not paths:
+        return {}
+
+    named = ["--", *(f":(literal){path}" for path in paths)] if len(paths) <= settings.GREP_PATHS else []
+    # The prefixes are given, so a user's diff.noprefix or diff.mnemonicPrefix can't change the "+++ b/" lines.
+    options = [
+        "-U0",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+    ]
+    output = run(root, "diff", *options, base, *([tip] if tip else []), *named)
+
+    found: dict[str, list[Hunk]] = {}
+    hunks: list[Hunk] = []
+    # The "---" and "+++" lines name the file only before its first hunk. After that, a removed line that reads
+    # "-- a/x" would look the same.
+    in_header = False
+    for line in output.split(b"\n"):
+        if line.startswith(b"diff --git "):
+            in_header = True
+        elif in_header and line.startswith((b"--- a/", b"+++ b/")):
+            # An added file has "--- /dev/null" and a deleted file has "+++ /dev/null", so either line can name it.
+            hunks = found.setdefault(line[6:].decode("utf-8", "replace"), [])
+        elif header := HUNK_HEADER.match(line):
+            in_header = False
+            base_start, base_count, tip_start, tip_count = header.groups()
+            hunks.append(Hunk(int(base_start), _count(base_count), int(tip_start), _count(tip_count)))
+
+    return found
+
+
+def _count(value: bytes | None) -> int:
+    return 1 if value is None else int(value)
 
 
 def last_fetch(root: Path) -> float | None:

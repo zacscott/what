@@ -5,6 +5,7 @@ text, in colour or as JSON, and whether it found anything.
 
 from what.search.branches import BRANCHES_BUILDING
 from what.search.callers import callers
+from what.search.diff import CannotCompare, diff
 from what.search.files import outline, show
 from what.search.lines import CUT_BEFORE
 from what.search.lookup import lookup
@@ -17,10 +18,12 @@ __all__ = [
     "CUT_BEFORE",
     "HISTORY_BUILDING",
     "PARTIAL_MATCHES",
+    "CannotCompare",
     "Case",
     "InvalidPattern",
     "Listing",
     "callers",
+    "diff",
     "find",
     "grep",
     "lookup",

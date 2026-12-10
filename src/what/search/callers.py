@@ -2,14 +2,17 @@
 
 import re
 from bisect import bisect_right
-from typing import Final
+from collections.abc import Set as AbstractSet
+from typing import Final, NamedTuple
 
+from what.database import IndexSession
 from what.index import Index
 from what.models import (
+    Place,
     SymbolHit,
     path_matches,
 )
-from what.output import Mark, Result, note, nothing
+from what.output import Line, Mark, Result, note, nothing
 from what.search.lines import innermost, lines_under_symbols
 from what.search.paths import dependency_paths
 from what.search.ranking import TYPE_KINDS, split_qualified
@@ -24,6 +27,34 @@ RECEIVER: Final = re.compile(r"([\w$\\]*)\s*(::|\?->|->|\?\.|\.|\\)\s*$")
 # How many characters before a match are read for what holds the name.
 # On a long line, the pattern would otherwise try every position.
 RECEIVER_WINDOW: Final = 200
+
+
+class Target(NamedTuple):
+    """
+    The symbol a caller search looks for. owner is the class that defines it, and is_member is True for a method or
+    property, which is called through something that holds it. definitions are the (path, line) of every live
+    definition of the name, which are not calls.
+    """
+
+    name: str
+    owner: str | None
+    is_member: bool
+    definitions: frozenset[tuple[str, int]]
+
+    @property
+    def matcher(self) -> re.Pattern[str]:
+        return re.compile(rf"(?<![\w$]){re.escape(self.name)}(?!\w)")
+
+
+class FileCalls(NamedTuple):
+    """
+    The calls in one file, as (line number, line, certain), and the symbols the file defines, which output shows
+    each call under.
+    """
+
+    place: Place
+    symbols: list[SymbolHit]
+    calls: list[tuple[int, str, bool]]
 
 
 def callers(
@@ -49,18 +80,13 @@ def callers(
 
         # A method name given without its class stands for that class when only one class defines it.
         owners = {hit.parent for hit in targets}
-        owner = parent or (owners.pop() if len(owners) == 1 else None)
-        is_member = any(hit.parent and hit.kind not in TYPE_KINDS for hit in targets)
-        definitions = {(hit.place.path, hit.line) for hit in named}
-
-        matcher = re.compile(rf"(?<![\w$]){re.escape(name)}(?!\w)")
-        literals = [name] if len(name) >= 3 else []
-        in_dependencies = dependency_paths(index)
-        live = [
-            place
-            for place in session.live_places_with_text(literals)
-            if path_matches(place.path, path) and not in_dependencies(place.path)
-        ]
+        wanted = Target(
+            name,
+            owner=parent or (owners.pop() if len(owners) == 1 else None),
+            is_member=any(hit.parent and hit.kind not in TYPE_KINDS for hit in targets),
+            definitions=frozenset((hit.place.path, hit.line) for hit in named),
+        )
+        live = candidate_places(index, session, wanted, path=path)
 
         found = TextMatches([])
         for read, place in enumerate(live):
@@ -69,32 +95,14 @@ def callers(
                 found.unread = len(live) - read
                 break
 
-            text = index.read_live(place.path)
-            if text is None:
+            in_file = calls_in(index, session, place, wanted)
+            if in_file is None:
                 continue
 
-            symbols = session.symbols_in_blob(place.blob_row)
-            calls = _calls_in(
-                place.path,
-                text,
-                matcher=matcher,
-                definitions=definitions,
-                owner=owner,
-                is_member=is_member,
-                symbols=symbols,
-            )
-            if not calls:
-                continue
-
-            found.hits += len(calls)
+            found.hits += len(in_file.calls)
             found.files += 1
-            shown = calls[: limit - found.shown]
-            marks = {number: Mark.POSSIBLE for number, _, certain in shown if not certain}
-            found.lines.extend(
-                lines_under_symbols(
-                    place, symbols, matches=[(n, line) for n, line, _ in shown], pattern=matcher, marks=marks
-                )
-            )
+            shown = in_file.calls[: limit - found.shown]
+            found.lines.extend(call_lines(in_file, shown, wanted))
             found.shown += len(shown)
 
     if not found.lines:
@@ -103,12 +111,69 @@ def callers(
     return Result([note(found.summary()), *found.lines])
 
 
+def candidate_places(
+    index: Index,
+    session: IndexSession,
+    target: Target,
+    *,
+    path: str | None,
+) -> list[Place]:
+    """The live files outside the installed dependencies that may call the target, in path order."""
+    literals = [target.name] if len(target.name) >= 3 else []
+    in_dependencies = dependency_paths(index)
+    return [
+        place
+        for place in session.live_places_with_text(literals)
+        if path_matches(place.path, path) and not in_dependencies(place.path)
+    ]
+
+
+def calls_in(
+    index: Index,
+    session: IndexSession,
+    place: Place,
+    target: Target,
+) -> FileCalls | None:
+    """The calls of the target in one live file, or None when it has none or can't be read."""
+    text = index.read_live(place.path)
+    if text is None:
+        return None
+
+    symbols = session.symbols_in_blob(place.blob_row)
+    calls = _calls_in(
+        place.path,
+        text,
+        matcher=target.matcher,
+        definitions=target.definitions,
+        owner=target.owner,
+        is_member=target.is_member,
+        symbols=symbols,
+    )
+    return FileCalls(place, symbols, calls) if calls else None
+
+
+def call_lines(
+    in_file: FileCalls,
+    calls: list[tuple[int, str, bool]],
+    target: Target,
+) -> list[Line]:
+    """Some of the calls in one file as output lines, each under the symbol it sits in."""
+    marks = {number: Mark.POSSIBLE for number, _, certain in calls if not certain}
+    return lines_under_symbols(
+        in_file.place,
+        in_file.symbols,
+        matches=[(number, line) for number, line, _ in calls],
+        pattern=target.matcher,
+        marks=marks,
+    )
+
+
 def _calls_in(
     path: str,
     text: str,
     *,
     matcher: re.Pattern[str],
-    definitions: set[tuple[str, int]],
+    definitions: AbstractSet[tuple[str, int]],
     owner: str | None,
     is_member: bool,
     symbols: list[SymbolHit],

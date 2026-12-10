@@ -48,6 +48,8 @@ examples:
   what grep "punctuate" --branches  also search unmerged branches
   what show Phinx\\Db\\Table.addIndex   falls back to installed dependencies
   what callers Banana.bend           the lines that call one method
+  what diff origin/dev               the symbols a change touched, and their callers
+  what diff origin/dev --ref origin/7295-dates --callers 3
   what show Banana.bend --ref origin/dev   the method as it is on another branch
   what -C ../other-repo status       the index of another folder
 """
@@ -173,7 +175,7 @@ class _LookupWhenNoCommand(click.Group):
         """Run the command, and turn the errors a user can cause into a one-line message."""
         try:
             return super().invoke(ctx)
-        except (directory.TooManyFiles, git.UnknownRef, search.InvalidPattern) as error:
+        except (directory.TooManyFiles, git.UnknownRef, search.InvalidPattern, search.CannotCompare) as error:
             _fail(str(error))
         except BrokenPipeError as error:
             raise streams.broken_pipe() from error
@@ -577,6 +579,44 @@ def grep(
 def callers(target: str, *, path: str | None, limit: int) -> None:
     """List the lines that call or reference a symbol ("Banana.bend"), each under the function it sits in."""
     _print(search.callers(_searchable_index(), target, path=path, limit=limit))
+
+
+@app.command()
+@click.argument("base", required=False)
+@click.option("--ref", help="the branch, tag or commit that holds the change; without it, the working tree")
+@click.option("--path", help=PATH_HELP)
+@click.option(
+    "--callers",
+    "shown_callers",
+    type=click.IntRange(min=0),
+    default=0,
+    metavar="N",
+    help="print up to N caller lines under each symbol; 0 prints the counts only",
+)
+@click.option("--limit", type=click.IntRange(min=1), default=40, show_default=True, help="the most symbols shown")
+@_output_options
+def diff(
+    base: str | None,
+    *,
+    ref: str | None,
+    path: str | None,
+    shown_callers: int,
+    limit: int,
+) -> None:
+    """
+    List the symbols a change touched, and how many places call each one. BASE is the branch, tag or commit to
+    compare with, and defaults to the default branch. The change runs from the merge base of BASE and the tip, as
+    `git diff BASE...TIP` does.
+    """
+    report = search.diff(_searchable_index(), base, ref=ref, path=path, callers=shown_callers, limit=limit)
+    if _run().as_json and report.files:
+        # Only --json needs the json module, so a plain run doesn't pay for the import.
+        import json
+
+        streams.out("\n".join(json.dumps(record) for record in report.records()))
+        return
+
+    _print(report.result())
 
 
 @app.command()
