@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- A fresh install pulled in tree-sitter-language-pack 2, and every command that read a changed file failed with `ProcessConfig.__init__() got an unexpected keyword argument 'structure'`. what now uses the version 2 API and requires a version below 3.
+
+- On macOS, `what --help | head` and `what --version | head` exited with 2 when head stopped reading early. They now exit with 0, as they do on Linux.
+
 ### Added
 
 - `what diff [BASE]` lists the symbols a change touched, each marked `[added]`, `[removed]`, `[changed]` or `[signature changed]`, and counts the callers of each in the working tree. A caller outside every changed symbol is "not in this change", since the diff doesn't show it. `--ref` names the tip in place of the working tree, `--callers N` prints up to N caller lines under each symbol, and `--json` prints one object for each symbol.
