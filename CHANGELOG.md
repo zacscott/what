@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A fresh install pulled in tree-sitter-language-pack 2, and every command that read a changed file failed with `ProcessConfig.__init__() got an unexpected keyword argument 'structure'`. what now uses the version 2 API and requires a version below 3.
+
 - On macOS, `what --help | head` and `what --version | head` exited with 2 when head stopped reading early. They now exit with 0, as they do on Linux.
 
 ### Added
