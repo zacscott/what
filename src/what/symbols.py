@@ -91,10 +91,7 @@ def extract(path: str, text: str) -> list[Symbol]:
 
     config = grammars.ProcessConfig(
         language=language,
-        structure=True,
-        symbols=True,
-        imports=False,
-        exports=False,
+        features=[grammars.Feature.STRUCTURE, grammars.Feature.SYMBOLS],
         parse_timeout_ms=settings.PARSE_TIMEOUT_MS,
     )
 
@@ -151,7 +148,7 @@ def text_roles(
         return [Role.CODE] * len(positions)
 
     try:
-        tree = grammars.get_parser(language).parse(text.encode())
+        tree = _pack().parser(language).parse(text.encode())
     except grammars.DownloadError as error:
         _mark_unavailable(language, error)
         return [Role.CODE] * len(positions)
@@ -210,6 +207,14 @@ def extract_many(files: list[tuple[str, str]]) -> list[list[Symbol]]:
 
 def _extract_file(file: tuple[str, str]) -> list[Symbol]:
     return extract(*file)
+
+
+@cache
+def _pack() -> grammars.Pack:
+    """The grammar pack, made once so each grammar is loaded once."""
+    import tree_sitter_language_pack as grammars
+
+    return grammars.Pack.default()
 
 
 @cache
