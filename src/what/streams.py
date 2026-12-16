@@ -77,8 +77,8 @@ def reader_has_gone() -> bool:
     watched = select.poll()
     for stream in (sys.stdout, sys.stderr):
         if stream:
-            # Nothing is asked for, because poll always reports a pipe whose other end has closed.
-            watched.register(stream.fileno(), 0)
+            # Ask for POLLOUT, because macOS reports a closed reader only for an event it was asked to watch.
+            watched.register(stream.fileno(), select.POLLOUT)
 
     return any(event & (select.POLLERR | select.POLLHUP) for _, event in watched.poll(0))
 
