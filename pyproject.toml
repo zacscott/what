@@ -21,7 +21,7 @@ classifiers = [
 ]
 dependencies = [
     "click>=8.5.1",
-    "google-re2>=1.1.20251105",
+    "google-re2>=1.1.20261208",
     "pathspec>=1.1.1",
     "tree-sitter>=0.27.0",
     "tree-sitter-language-pack>=2.2.0,<3",
